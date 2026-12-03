@@ -33,12 +33,12 @@ jobs:
           cache-provider: basic
 
       - name: Run Android unit tests
-        run: ./gradlew testDebugUnitTest
+        run: ./gradlew testAndroidHostTest
 
       - name: Upload Android test results
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: android-test-results
-          path: build/test-results/testDebugUnitTest/
+          path: build/test-results/testAndroidHostTest/
           retention-days: 7

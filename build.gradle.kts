@@ -8,11 +8,10 @@ import org.jlleitschuh.gradle.ktlint.tasks.BaseKtLintCheckTask
 
 plugins {
     id("app.cash.licensee") version "1.14.1"
-    id("com.android.application") version "8.11.2" apply false
-    id("com.android.library") version "8.11.2"
+    id("com.android.application") version "9.4.1" apply false
     id("io.gitlab.arturbosch.detekt") version "1.23.8" apply false
-    id("org.jetbrains.kotlin.android") version "2.3.20" apply false
     id("org.jetbrains.kotlin.multiplatform") version "2.3.20"
+    id("com.android.kotlin.multiplatform.library") version "9.4.1"
     id("org.jetbrains.compose") version "1.9.3"
     id("org.jetbrains.kotlin.plugin.compose") version "2.3.20"
     id("org.jlleitschuh.gradle.ktlint") version "14.0.1" apply false
@@ -67,7 +66,11 @@ version = "0.1.0"
 kotlin {
     jvmToolchain(17)
 
-    androidTarget {
+    android {
+        namespace = "com.monoxer.mathmlcompose"
+        compileSdk = 36
+        minSdk = 24
+        withHostTest {}
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
         }
@@ -110,19 +113,6 @@ kotlin {
             // tests construct a TextMeasurer directly (outside of a Compose UI test harness).
             implementation(compose.desktop.currentOs)
         }
-    }
-}
-
-android {
-    namespace = "com.monoxer.mathmlcompose"
-    compileSdk = 36
-
-    defaultConfig {
-        minSdk = 24
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
     }
 }
 

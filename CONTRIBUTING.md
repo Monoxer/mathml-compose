@@ -13,7 +13,7 @@ AI-generated code may be closed without review.
 
 ```bash
 ./gradlew jvmTest                    # JVM
-./gradlew testDebugUnitTest          # Android
+./gradlew testAndroidHostTest        # Android
 ./gradlew wasmJsTest                 # Wasm
 ./gradlew iosSimulatorArm64Test      # iOS simulator; requires macOS
 ./gradlew build                      # build and test all available targets
