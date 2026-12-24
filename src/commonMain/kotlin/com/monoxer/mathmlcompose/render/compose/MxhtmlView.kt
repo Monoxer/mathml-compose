@@ -13,15 +13,20 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import com.monoxer.mathmlcompose.math.MathElement
 import com.monoxer.mathmlcompose.mathml.MathMLParser
+import com.monoxer.mathmlcompose.mxhtml.MxhtmlDocument
+import com.monoxer.mathmlcompose.mxhtml.MxhtmlParser
 import com.monoxer.mathmlcompose.mxhtml.splitMxhtmlSegments
+import com.monoxer.mathmlcompose.render.compose.internal.mxhtml.MxhtmlDocumentView
 import com.monoxer.mathmlcompose.render.compose.preview.PreviewDefaults
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 /**
  * Renders Monoxer formula node text, which may be:
+ * - Rich text: `<mxhtml>…</mxhtml>` with `p`, `br`, `b`, `u`, `ruby`, `hr`, `blockquote`, `span` and inline `<math>`
  * - Pure MathML: `<math>...</math>`
- * - Mixed mxhtml: `<mxhtml>text <math>...</math> text</mxhtml>`
+ * - Text mixed with MathML, each segment on its own line
  * - Plain text
  */
 @Composable
@@ -34,12 +39,22 @@ fun MxhtmlView(
     fontWeight: FontWeight? = null,
     mathFontFamily: FontFamily = FontFamily.Default,
 ) {
-    val trimmed = text.trim()
-    when {
-        trimmed.startsWith("<math") -> {
-            val element = remember(trimmed) { MathMLParser.parse(trimmed) }
+    when (val content = remember(text) { parseContent(text) }) {
+        is MxhtmlContent.RichText -> {
+            MxhtmlDocumentView(
+                document = content.document,
+                colors = colors,
+                fontSize = fontSize,
+                color = color,
+                fontWeight = fontWeight,
+                mathFontFamily = mathFontFamily,
+                modifier = modifier,
+            )
+        }
+
+        is MxhtmlContent.Math -> {
             MathCanvas(
-                element = element,
+                element = content.element,
                 colors = colors,
                 modifier = modifier.horizontalScroll(rememberScrollState()),
                 fontSize = fontSize,
@@ -48,47 +63,86 @@ fun MxhtmlView(
             )
         }
 
-        trimmed.contains("<math") -> {
-            // Mixed text + math (with or without <mxhtml> wrapper)
-            val inner =
-                if (trimmed.startsWith("<mxhtml>")) {
-                    trimmed.removePrefix("<mxhtml>").removeSuffix("</mxhtml>")
-                } else {
-                    trimmed
-                }
-            val segments = remember(inner) { splitMxhtmlSegments(inner) }
+        is MxhtmlContent.Mixed -> {
             Column(modifier = modifier.fillMaxWidth()) {
-                segments.forEach { segment ->
-                    if (segment.startsWith("<math")) {
-                        val element = remember(segment) { MathMLParser.parse(segment) }
-                        MathCanvas(
-                            element = element,
-                            colors = colors,
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            fontSize = fontSize,
-                            color = color,
-                            fontFamily = mathFontFamily,
-                        )
-                    } else if (segment.isNotBlank()) {
-                        Text(
-                            text = segment.trim(),
-                            fontSize = fontSize,
-                            color = color,
-                            fontWeight = fontWeight,
-                        )
+                content.parts.forEach { part ->
+                    when (part) {
+                        is MxhtmlContent.Math -> {
+                            MathCanvas(
+                                element = part.element,
+                                colors = colors,
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                fontSize = fontSize,
+                                color = color,
+                                fontFamily = mathFontFamily,
+                            )
+                        }
+
+                        is MxhtmlContent.Plain -> {
+                            Text(text = part.text, fontSize = fontSize, color = color, fontWeight = fontWeight)
+                        }
                     }
                 }
             }
         }
 
-        else -> {
+        is MxhtmlContent.Plain -> {
             Text(
-                text = trimmed,
+                text = content.text,
                 fontSize = fontSize,
                 color = color,
                 fontWeight = fontWeight,
                 modifier = modifier,
             )
+        }
+    }
+}
+
+private sealed interface MxhtmlContent {
+    class RichText(
+        val document: MxhtmlDocument,
+    ) : MxhtmlContent
+
+    class Math(
+        val element: MathElement,
+    ) : MxhtmlContent,
+        MixedPart
+
+    /** Text and math, each on its own line. */
+    class Mixed(
+        val parts: List<MixedPart>,
+    ) : MxhtmlContent
+
+    class Plain(
+        val text: String,
+    ) : MxhtmlContent,
+        MixedPart
+
+    sealed interface MixedPart
+}
+
+private fun parseContent(text: String): MxhtmlContent {
+    MxhtmlParser.parse(text)?.let { return MxhtmlContent.RichText(it) }
+    val trimmed = text.trim()
+    return when {
+        trimmed.startsWith("<math") -> MxhtmlContent.Math(MathMLParser.parse(trimmed))
+        trimmed.contains("<math") -> MxhtmlContent.Mixed(parseMixedParts(trimmed))
+        else -> MxhtmlContent.Plain(trimmed)
+    }
+}
+
+private fun parseMixedParts(trimmed: String): List<MxhtmlContent.MixedPart> {
+    val inner =
+        if (trimmed.startsWith("<mxhtml>")) {
+            trimmed.removePrefix("<mxhtml>").removeSuffix("</mxhtml>")
+        } else {
+            trimmed
+        }
+    return splitMxhtmlSegments(inner).mapNotNull { segment ->
+        when {
+            segment.startsWith("<math") -> MxhtmlContent.Math(MathMLParser.parse(segment))
+            segment.isNotBlank() -> MxhtmlContent.Plain(segment.trim())
+            else -> null
         }
     }
 }
@@ -116,8 +170,21 @@ private fun MxhtmlViewPureMathPreview() {
 private fun MxhtmlViewMixedPreview() {
     MxhtmlView(
         text =
-            "<mxhtml>解の公式は <math><mi>x</mi><mo>=</mo>" +
-                "<mfrac><mrow><mo>-</mo><mi>b</mi></mrow><mrow><mn>2</mn><mi>a</mi></mrow></mfrac></math> です。</mxhtml>",
+            "解の公式は <math><mi>x</mi><mo>=</mo>" +
+                "<mfrac><mrow><mo>-</mo><mi>b</mi></mrow><mrow><mn>2</mn><mi>a</mi></mrow></mfrac></math> です。",
+        colors = PreviewDefaults.colors,
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun MxhtmlViewRichTextPreview() {
+    MxhtmlView(
+        text =
+            "<mxhtml><p><b>問1</b> 次の<u>下線部</u>の<ruby>漢字<rt>かんじ</rt></ruby>を読め。</p>" +
+                "<p>解の公式は <math><mi>x</mi><mo>=</mo><mfrac><mrow><mo>-</mo><mi>b</mi></mrow>" +
+                "<mrow><mn>2</mn><mi>a</mi></mrow></mfrac></math> です。<br>次の行</p>" +
+                "<hr><blockquote>引用文</blockquote></mxhtml>",
         colors = PreviewDefaults.colors,
     )
 }
