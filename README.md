@@ -64,8 +64,12 @@ dependencies {
 
 ### Read-only display
 
-`MxhtmlView` accepts plain text, a bare `<math>...</math>` string, or mixed text with embedded
-`<math>` (optionally wrapped in `<mxhtml>...</mxhtml>`), and renders whichever is appropriate:
+`MxhtmlView` accepts plain text, a bare `<math>...</math>` string, text with embedded `<math>`, or
+MxHTML rich text, and renders whichever is appropriate.
+
+Text wrapped in `<mxhtml>...</mxhtml>` whose tags are all lowercase `<p>`, `<br>`, `<b>`, `<u>`,
+`<ruby>` / `<rb>` / `<rt>`, `<hr>`, `<blockquote>`, `<span>` or MathML is rendered as rich text, with
+`<math>` inline on the text baseline. Attributes are ignored. Other text shows each `<math>` on its own line.
 
 ```kotlin
 MxhtmlView(
