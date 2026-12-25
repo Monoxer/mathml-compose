@@ -116,6 +116,10 @@ kotlin {
     }
 }
 
+dependencies {
+    "androidRuntimeClasspath"(compose.uiTooling)
+}
+
 licensee {
     // The shared allowlist is evaluated independently for each KMP target.
     unusedAction(IGNORE)
