@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.monoxer.mathmlcompose.mxhtml.MxhtmlBlock
@@ -157,12 +159,14 @@ private fun MxhtmlParagraph(
         modifier =
             Modifier
                 .semantics { text = content.text }
+                .clipToBounds()
                 .drawBehind { paragraphLayout?.let { draw(it) } },
     ) { _, constraints ->
         val maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth.toFloat() else Float.POSITIVE_INFINITY
         val measured = content.layout(context, maxWidth, constraints)
         paragraphLayout = measured
-        layout(measured.text.size.width, measured.text.size.height + measured.shifts.last().roundToInt()) {}
+        val height = measured.text.size.height + measured.shifts.last().roundToInt()
+        layout(measured.text.size.width, constraints.constrainHeight(height)) {}
     }
 }
 
